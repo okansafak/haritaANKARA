@@ -1,0 +1,57 @@
+name: Deploy to GitHub Pages
+
+# Every push to master (merged pull requests included) rebuilds mapui
+# and publishes it at https://saricicekibrahim.github.io/haritaANKARA/
+on:
+  push:
+    branches: [master]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: mapui
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: yarn
+          cache-dependency-path: mapui/yarn.lock
+
+      # Not --frozen-lockfile: yarn.lock is behind package.json, so yarn
+      # fills in the missing entries on the runner only.
+      - run: yarn install --non-interactive
+
+      - run: yarn build
+        env:
+          # react-scripts 3 (webpack 4) needs this on Node 17 and later
+          NODE_OPTIONS: --openssl-legacy-provider
+
+      - uses: actions/configure-pages@v6
+
+      - uses: actions/upload-pages-artifact@v5
+        with:
+          path: mapui/build
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v5
